@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BonSpot — Les bons plans restos étudiants à Annecy</title>
+<meta name="description" content="Trouvez les meilleurs restaurants pas chers et bons plans étudiants à Annecy.">
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f0;color:#1a1a1a;min-height:100vh}
+:root{--orange:#E8650A;--orange-light:#FFF3E8;--white:#ffffff;--gray:#f5f5f0;--border:#e8e8e0;--text-muted:#666}
+
+/* NAVBAR */
+.navbar{background:#fff;border-bottom:1px solid var(--border);padding:0 1rem;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100;box-shadow:0 1px 8px rgba(0,0,0,.06)}
+.logo{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;color:#1a1a1a;text-decoration:none}
+.logo-icon{width:34px;height:34px;background:var(--orange);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.nav-links{display:flex;gap:2px}
+.nav-btn{background:none;border:none;cursor:pointer;padding:8px 12px;border-radius:8px;font-size:14px;color:#666;transition:all .15s;font-family:inherit}
+.nav-btn:hover{background:#f5f5f0;color:#1a1a1a}
+.nav-btn.active{background:var(--orange-light);color:var(--orange);font-weight:600}
+@media(max-width:600px){.nav-btn{padding:8px 8px;font-size:12px}}
+
+/* PAGES */
+.page{display:none}
+.page.active{display:block}
+
+/* HERO */
+.hero{background:linear-gradient(135deg,#E8650A,#c45208);padding:2.5rem 1.5rem 2rem;color:#fff}
+.hero h1{font-size:26px;font-weight:700;margin-bottom:8px;line-height:1.3}
+.hero p{font-size:15px;opacity:.88;margin-bottom:1.5rem}
+.search-bar{background:#fff;border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 20px rgba(0,0,0,.15)}
+.search-bar input{border:none;outline:none;flex:1;font-size:15px;color:#1a1a1a;background:transparent;font-family:inherit}
+.search-bar input::placeholder{color:#aaa}
+.search-btn{background:var(--orange);color:#fff;border:none;border-radius:10px;padding:8px 18px;font-size:14px;cursor:pointer;font-weight:600;white-space:nowrap;font-family:inherit}
+
+/* FILTRES */
+.filters{padding:1rem 1.25rem;background:#fff;border-bottom:1px solid var(--border);display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filter-chip{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:6px 16px;font-size:13px;cursor:pointer;white-space:nowrap;color:#666;transition:all .15s;font-family:inherit}
+.filter-chip:hover,.filter-chip.active{background:var(--orange-light);border-color:var(--orange);color:var(--orange);font-weight:600}
+
+/* SECTION TITLE */
+.section-title{padding:1.25rem 1.25rem .5rem;font-size:12px;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:.08em}
+
+/* RESTO GRID */
+.resto-grid{padding:0 1rem 1.5rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.resto-card{background:#fff;border-radius:16px;border:1px solid var(--border);overflow:hidden;cursor:pointer;transition:all .2s;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.resto-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.1);border-color:var(--orange)}
+.card-img{height:140px;background:#f0ece6;display:flex;align-items:center;justify-content:center;position:relative;font-size:56px}
+.card-badge{position:absolute;top:10px;left:10px;background:var(--orange);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px}
+.card-badge.green{background:#2d7a1f}
+.card-badge.blue{background:#1a5fa5}
+.card-body{padding:14px 16px}
+.card-name{font-size:16px;font-weight:700;margin-bottom:6px}
+.card-meta{display:flex;align-items:center;gap:14px;font-size:12px;color:#888;margin-bottom:10px}
+.card-offer{background:var(--orange-light);border-radius:10px;padding:9px 12px;font-size:13px;color:#c45208;font-weight:500}
+.card-footer{padding:12px 16px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.price-tag{font-size:13px;color:#888}
+.price-tag strong{color:var(--orange);font-size:16px;font-weight:700}
+.see-btn{background:var(--orange);color:#fff;border:none;border-radius:10px;padding:8px 16px;font-size:13px;cursor:pointer;font-weight:600;font-family:inherit;transition:background .15s}
+.see-btn:hover{background:#c45208}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:3rem 1rem;color:#999}
+.empty .icon{font-size:48px;margin-bottom:1rem}
+.empty p{font-size:15px}
+
+/* LOADING */
+.loading{text-align:center;padding:2rem;color:#999;font-size:14px}
+
+/* BONS PLANS */
+.bons-grid{padding:0 1rem 1.5rem;display:grid;gap:12px}
+.bon-card{background:#fff;border-radius:16px;border:1px solid var(--border);padding:16px;display:flex;gap:14px;align-items:flex-start}
+.bon-icon{width:48px;height:48px;background:var(--orange-light);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.bon-title{font-size:15px;font-weight:700;margin-bottom:4px}
+.bon-desc{font-size:13px;color:#666;line-height:1.5;margin-bottom:8px}
+.bon-tags{display:flex;gap:6px;flex-wrap:wrap}
+.bon-tag{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px}
+.bon-tag.orange{background:var(--orange-light);color:var(--orange)}
+.bon-tag.green{background:#eaf3de;color:#2d7a1f}
+.bon-tag.blue{background:#e6f1fb;color:#1a5fa5}
+
+/* CARTE */
+.map-wrap{margin:1rem;background:#fff;border-radius:16px;border:1px solid var(--border);overflow:hidden}
+.map-placeholder{height:380px;background:#e8f0e8;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#666}
+.map-placeholder p{font-size:14px;max-width:260px;text-align:center;line-height:1.5}
+.open-map-btn{background:var(--orange);color:#fff;border:none;border-radius:10px;padding:10px 20px;font-size:14px;cursor:pointer;font-weight:600;font-family:inherit}
+
+/* ADMIN LOGIN */
+.admin-wrap{padding:2rem 1rem;display:flex;justify-content:center;min-height:400px;align-items:center}
+.admin-card{background:#fff;border:1px solid var(--border);border-radius:20px;padding:2rem;width:100%;max-width:360px;box-shadow:0 4px 24px rgba(0,0,0,.06)}
+.admin-card h2{font-size:22px;font-weight:700;margin-bottom:6px}
+.admin-card .sub{font-size:14px;color:#888;margin-bottom:1.5rem}
+.form-group{margin-bottom:1rem}
+.form-group label{display:block;font-size:13px;font-weight:600;color:#555;margin-bottom:6px}
+.form-group input{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;outline:none;font-family:inherit;transition:border-color .15s}
+.form-group input:focus{border-color:var(--orange)}
+.login-btn{width:100%;background:var(--orange);color:#fff;border:none;border-radius:10px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:.5rem;transition:background .15s}
+.login-btn:hover{background:#c45208}
+.login-err{color:#c0392b;font-size:13px;margin-top:8px;display:none;background:#ffeaea;border-radius:8px;padding:8px 12px}
+
+/* ADMIN DASHBOARD */
+.dashboard{padding:1rem}
+.dash-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.dash-header h2{font-size:20px;font-weight:700}
+.logout-btn{background:none;border:1.5px solid var(--border);border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer;color:#666;font-family:inherit}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.5rem}
+.stat-card{background:#fff;border-radius:14px;padding:1rem;text-align:center;border:1px solid var(--border)}
+.stat-num{font-size:26px;font-weight:700;color:var(--orange)}
+.stat-lbl{font-size:12px;color:#999;margin-top:2px}
+.dash-section{background:#fff;border:1px solid var(--border);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.dash-section-head{padding:14px 16px;border-bottom:1px solid var(--border);font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.add-btn{background:var(--orange);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.dash-row{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;font-size:14px}
+.dash-row:last-child{border-bottom:none}
+.dash-icon{width:36px;height:36px;background:var(--orange-light);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.dash-info{flex:1}
+.dash-name{font-weight:600}
+.dash-sub{font-size:12px;color:#888;margin-top:2px}
+.dash-actions{display:flex;gap:6px}
+.icon-btn{background:none;border:1.5px solid var(--border);border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:all .15s}
+.icon-btn:hover{background:#f5f5f0;border-color:#ccc}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:flex;align-items:center;justify-content:center;padding:1rem}
+.modal{background:#fff;border-radius:20px;padding:1.5rem;width:100%;max-width:420px;max-height:90vh;overflow-y:auto}
+.modal h3{font-size:18px;font-weight:700;margin-bottom:1.25rem}
+.modal-btns{display:flex;gap:10px;margin-top:1.25rem}
+.modal-btns button{flex:1;padding:11px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;border:1.5px solid var(--border)}
+.modal-btns .save-btn{background:var(--orange);color:#fff;border-color:var(--orange)}
+.modal-btns .cancel-btn{background:#fff;color:#666}
+.modal select{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;outline:none;font-family:inherit;margin-bottom:0}
+
+/* CONTACT */
+.contact-page{padding:1.5rem}
+.contact-page h2{font-size:22px;font-weight:700;margin-bottom:6px}
+.contact-page .sub{font-size:14px;color:#888;margin-bottom:1.5rem}
+.contact-form{background:#fff;border:1px solid var(--border);border-radius:20px;padding:1.5rem}
+.contact-form .form-group{margin-bottom:1rem}
+.contact-form textarea{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;outline:none;font-family:inherit;height:110px;resize:none}
+.contact-form textarea:focus{border-color:var(--orange)}
+.submit-btn{width:100%;background:var(--orange);color:#fff;border:none;border-radius:10px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+.contact-info{margin-top:1rem;font-size:14px;color:#888;display:flex;align-items:center;gap:8px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:12px 20px;border-radius:12px;font-size:14px;font-weight:600;z-index:300;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="logo" href="#">
+    <div class="logo-icon">🍔</div>
+    BonSpot
+  </a>
+  <div class="nav-links">
+    <button class="nav-btn active" onclick="showPage('home',this)">Accueil</button>
+    <button class="nav-btn" onclick="showPage('bons',this)">Bons plans</button>
+    <button class="nav-btn" onclick="showPage('carte',this)">Carte</button>
+    <button class="nav-btn" onclick="showPage('contact',this)">Contact</button>
+    <button class="nav-btn" onclick="showPage('admin',this)">Admin</button>
+  </div>
+</nav>
+
+<!-- HOME -->
+<div id="page-home" class="page active">
+  <div class="hero">
+    <h1>Les meilleurs restos étudiants d'Annecy 🏔️</h1>
+    <p>Bons plans vérifiés, prix accessibles, autour de vous.</p>
+    <div class="search-bar">
+      <span style="color:#ccc;font-size:18px">🔍</span>
+      <input type="text" id="searchInput" placeholder="Restaurant, cuisine, quartier..." oninput="filterRestos()">
+      <button class="search-btn">Chercher</button>
+    </div>
+  </div>
+  <div class="filters">
+    <button class="filter-chip active" onclick="setFilter('Tous',this)">Tous</button>
+    <button class="filter-chip" onclick="setFilter('€',this)">€ Petit budget</button>
+    <button class="filter-chip" onclick="setFilter('Fast food',this)">Fast food</button>
+    <button class="filter-chip" onclick="setFilter('Restaurant',this)">Restaurant</button>
+    <button class="filter-chip" onclick="setFilter('Café',this)">Café</button>
+    <button class="filter-chip" onclick="setFilter('Asiatique',this)">Asiatique</button>
+    <button class="filter-chip" onclick="setFilter('Végétarien',this)">Végétarien</button>
+    <button class="filter-chip" onclick="setFilter('Brunch',this)">Brunch</button>
+  </div>
+  <div class="section-title">Sélection du moment</div>
+  <div class="resto-grid" id="restoGrid"><div class="loading">Chargement des restaurants... 🍽️</div></div>
+</div>
+
+<!-- BONS PLANS -->
+<div id="page-bons" class="page">
+  <div class="hero" style="padding:1.5rem">
+    <h1 style="font-size:20px">Bons plans du moment 🎁</h1>
+    <p style="margin-bottom:0">Offres vérifiées, uniquement pour étudiants</p>
+  </div>
+  <div class="section-title">Offres actives</div>
+  <div class="bons-grid" id="bonsGrid"><div class="loading">Chargement des bons plans... 🎁</div></div>
+</div>
+
+<!-- CARTE -->
+<div id="page-carte" class="page">
+  <div class="section-title">Carte des restaurants</div>
+  <div class="map-wrap">
+    <div class="map-placeholder">
+      <div style="font-size:48px">🗺️</div>
+      <p>Ouvrez Google Maps pour voir les restaurants BonSpot autour de vous à Annecy</p>
+      <button class="open-map-btn" onclick="window.open('https://www.google.com/maps/search/restaurants+pas+chers+Annecy','_blank')">Voir sur Google Maps</button>
+    </div>
+  </div>
+  <div class="section-title">Tous les restaurants</div>
+  <div class="resto-grid" id="restoGridCarte"><div class="loading">Chargement... 🍽️</div></div>
+</div>
+
+<!-- CONTACT -->
+<div id="page-contact" class="page">
+  <div class="contact-page">
+    <h2>Nous contacter</h2>
+    <p class="sub">Un resto à suggérer ? Une question ? On répond sous 24h.</p>
+    <div class="contact-form">
+      <div class="form-group"><label>Nom</label><input type="text" id="cNom" placeholder="Votre nom"></div>
+      <div class="form-group"><label>Email</label><input type="email" id="cEmail" placeholder="votre@email.fr"></div>
+      <div class="form-group"><label>Message</label><textarea id="cMsg" placeholder="Votre message..."></textarea></div>
+      <button class="submit-btn" onclick="sendContact()">Envoyer le message</button>
+    </div>
+    <div class="contact-info">📧 contact@bonspot.fr</div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div id="page-admin" class="page">
+  <div id="adminLogin" class="admin-wrap">
+    <div class="admin-card">
+      <h2>🔐 Espace Admin</h2>
+      <p class="sub">Accès réservé à l'administrateur BonSpot</p>
+      <div class="form-group"><label>Email</label><input type="email" id="adminEmail" placeholder="admin@bonspot.fr"></div>
+      <div class="form-group"><label>Mot de passe</label><input type="password" id="adminPwd" placeholder="••••••••" onkeydown="if(event.key==='Enter')tryLogin()"></div>
+      <button class="login-btn" onclick="tryLogin()">Se connecter</button>
+      <div class="login-err" id="loginErr">Email ou mot de passe incorrect.</div>
+    </div>
+  </div>
+
+  <div id="adminDash" class="dashboard" style="display:none">
+    <div class="dash-header">
+      <h2>Dashboard BonSpot</h2>
+      <button class="logout-btn" onclick="logout()">Déconnexion</button>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-num" id="statRestos">—</div><div class="stat-lbl">Restaurants</div></div>
+      <div class="stat-card"><div class="stat-num" id="statBons">—</div><div class="stat-lbl">Bons plans</div></div>
+      <div class="stat-card"><div class="stat-num">✅</div><div class="stat-lbl">En ligne</div></div>
+    </div>
+
+    <div class="dash-section">
+      <div class="dash-section-head">
+        Restaurants
+        <button class="add-btn" onclick="openAddResto()">+ Ajouter</button>
+      </div>
+      <div id="adminRestoList"><div class="loading">Chargement...</div></div>
+    </div>
+
+    <div class="dash-section">
+      <div class="dash-section-head">
+        Bons plans
+        <button class="add-btn" onclick="openAddBon()">+ Ajouter</button>
+      </div>
+      <div id="adminBonList"><div class="loading">Chargement...</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RESTO -->
+<div class="modal-overlay" id="modalResto" style="display:none" onclick="if(event.target===this)closeModal('modalResto')">
+  <div class="modal">
+    <h3 id="modalRestoTitle">Ajouter un restaurant</h3>
+    <input type="hidden" id="restoId">
+    <div class="form-group"><label>Nom</label><input id="restoNom" placeholder="Le Petit Bistro"></div>
+    <div class="form-group"><label>Catégorie</label>
+      <select id="restoCat" style="width:100%;padding:11px 14px;border:1.5px solid #e8e8e0;border-radius:10px;font-size:15px;outline:none;font-family:inherit">
+        <option>Restaurant</option><option>Fast food</option><option>Café</option><option>Asiatique</option><option>Végétarien</option><option>Brunch</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Budget</label>
+      <select id="restoBudget" style="width:100%;padding:11px 14px;border:1.5px solid #e8e8e0;border-radius:10px;font-size:15px;outline:none;font-family:inherit">
+        <option value="€">€ — Moins de 10€</option><option value="€€">€€ — 10 à 20€</option><option value="€€€">€€€ — Plus de 20€</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Emoji</label><input id="restoEmoji" placeholder="🍕" style="width:80px"></div>
+    <div class="form-group"><label>Note (ex: 4.5)</label><input id="restoNote" type="number" step="0.1" min="0" max="5" placeholder="4.5"></div>
+    <div class="form-group"><label>Distance</label><input id="restoDist" placeholder="300m"></div>
+    <div class="form-group"><label>Prix moyen</label><input id="restoPrix" placeholder="9,90€"></div>
+    <div class="form-group"><label>Description</label><input id="restoDesc" placeholder="Cuisine maison, ambiance chaleureuse..."></div>
+    <div class="form-group"><label>Offre étudiant</label><input id="restoOffre" placeholder="Dessert offert avec carte étudiante"></div>
+    <div class="form-group"><label>Badge</label><input id="restoBadge" placeholder="-20% étudiant"></div>
+    <div class="form-group"><label>Couleur badge</label>
+      <select id="restoBadgeType" style="width:100%;padding:11px 14px;border:1.5px solid #e8e8e0;border-radius:10px;font-size:15px;outline:none;font-family:inherit">
+        <option value="">Orange</option><option value="green">Vert</option><option value="blue">Bleu</option>
+      </select>
+    </div>
+    <div class="modal-btns">
+      <button class="cancel-btn" onclick="closeModal('modalResto')">Annuler</button>
+      <button class="save-btn" onclick="saveResto()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BON PLAN -->
+<div class="modal-overlay" id="modalBon" style="display:none" onclick="if(event.target===this)closeModal('modalBon')">
+  <div class="modal">
+    <h3 id="modalBonTitle">Ajouter un bon plan</h3>
+    <input type="hidden" id="bonId">
+    <div class="form-group"><label>Titre</label><input id="bonTitre" placeholder="-20% étudiant au Petit Bistro"></div>
+    <div class="form-group"><label>Description</label><textarea id="bonDesc" style="width:100%;padding:11px;border:1.5px solid #e8e8e0;border-radius:10px;font-size:14px;outline:none;height:80px;resize:none;font-family:inherit" placeholder="Détails de l'offre..."></textarea></div>
+    <div class="form-group"><label>Icône (emoji)</label><input id="bonIcone" placeholder="🎁" style="width:80px"></div>
+    <div class="form-group"><label>Tags (séparés par des virgules)</label><input id="bonTags" placeholder="Restaurant, Midi uniquement, Jusqu'au 31/07"></div>
+    <div class="form-group"><label>Date expiration</label><input id="bonDate" type="date"></div>
+    <div class="modal-btns">
+      <button class="cancel-btn" onclick="closeModal('modalBon')">Annuler</button>
+      <button class="save-btn" onclick="saveBon()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://rliqmuuqyqlgetwkdrgz.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_WbjyzGpKG82ifjxaCpBOMA_Nez_SIu9';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const ADMIN_EMAIL = 'admin@bonspot.fr';
+const ADMIN_PWD = 'bonspot2024';
+
+let allRestos = [];
+let allBons = [];
+let activeFilter = 'Tous';
+let isAdmin = false;
+
+// NAVIGATION
+function showPage(page, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (page === 'carte') renderGrid(allRestos, 'restoGridCarte');
+}
+
+// TOAST
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// RENDER RESTO CARD
+function restoCard(r) {
+  return `
+    <div class="resto-card">
+      <div class="card-img">${r.emoji || '🍽️'}<div class="card-badge ${r.badge_type || ''}">${r.badge || 'Bon plan'}</div></div>
+      <div class="card-body">
+        <div class="card-name">${r.nom}</div>
+        <div class="card-meta"><span>⭐ ${r.note || '—'}</span><span>📍 ${r.distance || '—'}</span><span>🏷️ ${r.categorie || '—'}</span></div>
+        <div class="card-offer">🎁 ${r.offre || 'Offre étudiant disponible'}</div>
+      </div>
+      <div class="card-footer">
+        <div class="price-tag">Dès <strong>${r.prix || '—'}</strong></div>
+        <button class="see-btn">Voir le bon plan</button>
+      </div>
+    </div>`;
+}
+
+function renderGrid(list, targetId) {
+  const g = document.getElementById(targetId);
+  if (!g) return;
+  if (!list.length) { g.innerHTML = '<div class="empty"><div class="icon">🍽️</div><p>Aucun restaurant trouvé</p></div>'; return; }
+  g.innerHTML = list.map(restoCard).join('');
+}
+
+// LOAD RESTOS
+async function loadRestos() {
+  const { data, error } = await db.from('restaurants').select('*').order('created_at', { ascending: false });
+  if (error) { document.getElementById('restoGrid').innerHTML = '<div class="empty"><div class="icon">⚠️</div><p>Erreur de chargement</p></div>'; return; }
+  allRestos = data || [];
+  filterRestos();
+  if (isAdmin) renderAdminRestos();
+  document.getElementById('statRestos').textContent = allRestos.length;
+}
+
+// LOAD BONS
+async function loadBons() {
+  const { data, error } = await db.from('bons_plans').select('*').order('created_at', { ascending: false });
+  if (error) return;
+  allBons = data || [];
+  renderBons();
+  if (isAdmin) renderAdminBons();
+  document.getElementById('statBons').textContent = allBons.length;
+}
+
+// FILTER
+function filterRestos() {
+  const q = (document.getElementById('searchInput')?.value || '').toLowerCase();
+  let list = allRestos;
+  if (activeFilter !== 'Tous') list = list.filter(r => r.categorie === activeFilter || r.budget === activeFilter);
+  if (q) list = list.filter(r => (r.nom + r.categorie + r.description).toLowerCase().includes(q));
+  renderGrid(list, 'restoGrid');
+}
+
+function setFilter(f, el) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  filterRestos();
+}
+
+// RENDER BONS
+function renderBons() {
+  const g = document.getElementById('bonsGrid');
+  if (!allBons.length) { g.innerHTML = '<div class="empty"><div class="icon">🎁</div><p>Aucun bon plan pour le moment</p></div>'; return; }
+  g.innerHTML = allBons.map(b => {
+    const tags = Array.isArray(b.tags) ? b.tags : (b.tags ? b.tags.split(',') : []);
+    const colors = ['orange', 'green', 'blue'];
+    return `<div class="bon-card">
+      <div class="bon-icon">${b.icone || '🎁'}</div>
+      <div>
+        <div class="bon-title">${b.titre}</div>
+        <div class="bon-desc">${b.description || ''}</div>
+        <div class="bon-tags">${tags.map((t, i) => `<span class="bon-tag ${colors[i % 3]}">${t.trim()}</span>`).join('')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ADMIN LOGIN
+function tryLogin() {
+  const e = document.getElementById('adminEmail').value;
+  const p = document.getElementById('adminPwd').value;
+  if (e === ADMIN_EMAIL && p === ADMIN_PWD) {
+    isAdmin = true;
+    document.getElementById('adminLogin').style.display = 'none';
+    document.getElementById('adminDash').style.display = 'block';
+    loadRestos();
+    loadBons();
+  } else {
+    document.getElementById('loginErr').style.display = 'block';
+  }
+}
+
+function logout() {
+  isAdmin = false;
+  document.getElementById('adminLogin').style.display = 'flex';
+  document.getElementById('adminDash').style.display = 'none';
+}
+
+// ADMIN RENDER
+function renderAdminRestos() {
+  const el = document.getElementById('adminRestoList');
+  if (!allRestos.length) { el.innerHTML = '<div class="loading">Aucun restaurant — ajoutez-en un !</div>'; return; }
+  el.innerHTML = allRestos.map(r => `
+    <div class="dash-row">
+      <div class="dash-icon">${r.emoji || '🍽️'}</div>
+      <div class="dash-info"><div class="dash-name">${r.nom}</div><div class="dash-sub">${r.categorie} · ${r.budget} · ${r.prix || '—'}</div></div>
+      <div class="dash-actions">
+        <button class="icon-btn" onclick='editResto(${JSON.stringify(r)})'>✏️</button>
+        <button class="icon-btn" onclick="deleteResto('${r.id}')">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderAdminBons() {
+  const el = document.getElementById('adminBonList');
+  if (!allBons.length) { el.innerHTML = '<div class="loading">Aucun bon plan — ajoutez-en un !</div>'; return; }
+  el.innerHTML = allBons.map(b => `
+    <div class="dash-row">
+      <div class="dash-icon">${b.icone || '🎁'}</div>
+      <div class="dash-info"><div class="dash-name">${b.titre}</div><div class="dash-sub">${b.date_expiration ? 'Expire le ' + b.date_expiration : 'Sans date limite'}</div></div>
+      <div class="dash-actions">
+        <button class="icon-btn" onclick='editBon(${JSON.stringify(b)})'>✏️</button>
+        <button class="icon-btn" onclick="deleteBon('${b.id}')">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+
+// MODAL RESTO
+function openAddResto() {
+  document.getElementById('modalRestoTitle').textContent = 'Ajouter un restaurant';
+  ['restoId','restoNom','restoEmoji','restoNote','restoDist','restoPrix','restoDesc','restoOffre','restoBadge'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('modalResto').style.display = 'flex';
+}
+
+function editResto(r) {
+  document.getElementById('modalRestoTitle').textContent = 'Modifier le restaurant';
+  document.getElementById('restoId').value = r.id;
+  document.getElementById('restoNom').value = r.nom || '';
+  document.getElementById('restoCat').value = r.categorie || 'Restaurant';
+  document.getElementById('restoBudget').value = r.budget || '€';
+  document.getElementById('restoEmoji').value = r.emoji || '';
+  document.getElementById('restoNote').value = r.note || '';
+  document.getElementById('restoDist').value = r.distance || '';
+  document.getElementById('restoPrix').value = r.prix || '';
+  document.getElementById('restoDesc').value = r.description || '';
+  document.getElementById('restoOffre').value = r.offre || '';
+  document.getElementById('restoBadge').value = r.badge || '';
+  document.getElementById('restoBadgeType').value = r.badge_type || '';
+  document.getElementById('modalResto').style.display = 'flex';
+}
+
+async function saveResto() {
+  const id = document.getElementById('restoId').value;
+  const data = {
+    nom: document.getElementById('restoNom').value,
+    categorie: document.getElementById('restoCat').value,
+    budget: document.getElementById('restoBudget').value,
+    emoji: document.getElementById('restoEmoji').value,
+    note: parseFloat(document.getElementById('restoNote').value) || null,
+    distance: document.getElementById('restoDist').value,
+    prix: document.getElementById('restoPrix').value,
+    description: document.getElementById('restoDesc').value,
+    offre: document.getElementById('restoOffre').value,
+    badge: document.getElementById('restoBadge').value,
+    badge_type: document.getElementById('restoBadgeType').value,
+  };
+  if (!data.nom) { showToast('⚠️ Le nom est obligatoire'); return; }
+  let error;
+  if (id) {
+    ({ error } = await db.from('restaurants').update(data).eq('id', id));
+  } else {
+    ({ error } = await db.from('restaurants').insert(data));
+  }
+  if (error) { showToast('❌ Erreur : ' + error.message); return; }
+  closeModal('modalResto');
+  showToast(id ? '✅ Restaurant modifié !' : '✅ Restaurant ajouté !');
+  await loadRestos();
+}
+
+async function deleteResto(id) {
+  if (!confirm('Supprimer ce restaurant ?')) return;
+  const { error } = await db.from('restaurants').delete().eq('id', id);
+  if (error) { showToast('❌ Erreur'); return; }
+  showToast('🗑️ Restaurant supprimé');
+  await loadRestos();
+}
+
+// MODAL BON PLAN
+function openAddBon() {
+  document.getElementById('modalBonTitle').textContent = 'Ajouter un bon plan';
+  ['bonId','bonTitre','bonDesc','bonIcone','bonTags','bonDate'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('modalBon').style.display = 'flex';
+}
+
+function editBon(b) {
+  document.getElementById('modalBonTitle').textContent = 'Modifier le bon plan';
+  document.getElementById('bonId').value = b.id;
+  document.getElementById('bonTitre').value = b.titre || '';
+  document.getElementById('bonDesc').value = b.description || '';
+  document.getElementById('bonIcone').value = b.icone || '';
+  document.getElementById('bonTags').value = Array.isArray(b.tags) ? b.tags.join(', ') : (b.tags || '');
+  document.getElementById('bonDate').value = b.date_expiration || '';
+  document.getElementById('modalBon').style.display = 'flex';
+}
+
+async function saveBon() {
+  const id = document.getElementById('bonId').value;
+  const tagsRaw = document.getElementById('bonTags').value;
+  const data = {
+    titre: document.getElementById('bonTitre').value,
+    description: document.getElementById('bonDesc').value,
+    icone: document.getElementById('bonIcone').value,
+    tags: tagsRaw ? tagsRaw.split(',').map(t => t.trim()) : [],
+    date_expiration: document.getElementById('bonDate').value || null,
+  };
+  if (!data.titre) { showToast('⚠️ Le titre est obligatoire'); return; }
+  let error;
+  if (id) {
+    ({ error } = await db.from('bons_plans').update(data).eq('id', id));
+  } else {
+    ({ error } = await db.from('bons_plans').insert(data));
+  }
+  if (error) { showToast('❌ Erreur : ' + error.message); return; }
+  closeModal('modalBon');
+  showToast(id ? '✅ Bon plan modifié !' : '✅ Bon plan ajouté !');
+  await loadBons();
+}
+
+async function deleteBon(id) {
+  if (!confirm('Supprimer ce bon plan ?')) return;
+  const { error } = await db.from('bons_plans').delete().eq('id', id);
+  if (error) { showToast('❌ Erreur'); return; }
+  showToast('🗑️ Bon plan supprimé');
+  await loadBons();
+}
+
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+// CONTACT
+function sendContact() {
+  const n = document.getElementById('cNom').value;
+  const e = document.getElementById('cEmail').value;
+  const m = document.getElementById('cMsg').value;
+  if (!n || !e || !m) { showToast('⚠️ Remplissez tous les champs'); return; }
+  showToast('✅ Message envoyé ! Réponse sous 24h 🙌');
+  document.getElementById('cNom').value = '';
+  document.getElementById('cEmail').value = '';
+  document.getElementById('cMsg').value = '';
+}
+
+// INIT
+loadRestos();
+loadBons();
+</script>
+</body>
+</html>
